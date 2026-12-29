@@ -34,11 +34,11 @@ test('public SEO honors editorial directives and noindex when SEO is not ready',
  process.env.SITE_ENV='production';process.env.SITE_URL='https://example.com';process.env.DEPLOYMENT_URL='https://example.com';process.env.WORDPRESS_GRAPHQL_URL='https://cms.example.com/graphql';
  try {
   assert.equal((seoMetadata(null,null,'/article/').robots as {index:boolean}).index,false);
-  const data=seoMetadata({ready:true,title:'Title',canonical:'https://cms.example.com/article/',robots:['noindex','nofollow','max-snippet:0']},null,'/article/');
+  const data=seoMetadata({postId:7,title:'Title',canonical:'https://cms.example.com/article/',robots:{robots:'Noindex, nofollow, max-snippet:0'}},null,'/article/');
   assert.deepEqual(data.alternates?.canonical,'https://example.com/article/');
   assert.equal((data.robots as {index:boolean;follow:boolean}).index,false);
   assert.equal((data.robots as {follow:boolean}).follow,false);
-  assert.equal((seoMetadata({ready:true},null,'/article/',true).robots as {index:boolean}).index,false);
+  assert.equal((seoMetadata({postId:7,title:'Title',robots:{robots:'index'}},null,'/article/',true).robots as {index:boolean}).index,false);
  } finally {process.env=before;}
 });
 test('GraphQL public reads are anonymous; previews authenticated and uncached; schema errors fail closed',async()=>{
@@ -55,16 +55,23 @@ test('GraphQL public reads are anonymous; previews authenticated and uncached; s
   await assert.rejects(graphql('query { bad }'),/schema/);
  } finally {process.env=before;globalThis.fetch=original;}
 });
-test('URI resolution rejects private/password/CPT nodes and queries page-specific SEO',async()=>{
+test('URI resolution isolates archives and requires matching public post SEO',async()=>{
  const before={...process.env},original=globalThis.fetch;process.env.WORDPRESS_GRAPHQL_URL='https://cms.example.com/graphql';
- let node:Record<string,unknown>={__typename:'Post',uri:'/article/',status:'private'};let variables:Record<string,unknown>={};
- globalThis.fetch=async(_url,options)=>{variables=JSON.parse(String(options?.body)).variables;return Response.json({data:{nodeByUri:node,readyspaceSeo:{ready:true}}});};
+ let node:Record<string,unknown>={__typename:'Post',uri:'/article/',status:'private'};
+ globalThis.fetch=async(_url,options)=>{return Response.json({data:{nodeByUri:node}});};
  try {
   assert.equal(await resolveUri('/article/'),null);
   node={__typename:'Post',status:'publish',hasPassword:true};assert.equal(await resolveUri('/article/'),null);
   node={__typename:'ContentType',name:'product'};assert.equal(await resolveUri('/products/'),null);
-  node={__typename:'ContentType',name:'post'};assert.ok(await resolveUri('/',2,'/page/2/'));assert.equal(variables.seoUri,'/page/2/');
-  node={__typename:'Post',status:'publish'};assert.ok(await resolveUri('/year/article/'));
+  node={__typename:'ContentType',name:'post'};assert.equal((await resolveUri('/',2))?.seo,null);
+  node={__typename:'Post',status:'publish',isRestricted:false,hasPassword:false,databaseId:42};
+  assert.equal((await resolveUri('/year/article/'))?.seo,null);
+  node.headlessSeo={postId:43,title:'Wrong ID',robots:{robots:'index'}};
+  assert.equal((await resolveUri('/year/article/'))?.seo,null);
+  node.headlessSeo={postId:42,title:'Right ID',robots:{robots:'index'}};
+  assert.equal((await resolveUri('/year/article/'))?.seo?.title,'Right ID');
+  node.status='draft';
+  assert.equal(await resolveUri('/year/article/'),null);
  } finally{process.env=before;globalThis.fetch=original;}
 });
 test('archive cursor pagination is bounded and does not silently repeat page one',async()=>{
@@ -79,8 +86,13 @@ test('preview and sitemap exclude password protected content even with authentic
  globalThis.fetch=async()=>Response.json({data:{contentNode:{__typename:'Post',hasPassword:true,isRestricted:false}}});
  try{
   assert.equal(await previewNode(1),null);
-  globalThis.fetch=async(_url,options)=>{const query=JSON.parse(String(options?.body)).query;if(query.includes('ReadySpaceColdSeo'))return Response.json({data:{seo0:{ready:true},seo1:{ready:true}}});const field=['posts','pages','categories','tags'].find(field=>query.includes(field+'('))!;return Response.json({data:{[field]:{nodes:[{uri:'/protected/',hasPassword:true},{uri:'/public/'}],pageInfo:{hasNextPage:false,endCursor:null}}}});};
-  const nodes=await sitemapNodes();assert.equal(nodes.some(node=>node.uri==='/protected/'),false);assert.equal(nodes.length,4);
+  globalThis.fetch=async(_url,options)=>{
+    const query=JSON.parse(String(options?.body)).query;
+    const field=query.includes('posts(')?'posts':'pages';
+    const node={__typename:field==='posts'?'Post':'Page',status:'publish',isRestricted:false,hasPassword:false,databaseId:5};
+    return Response.json({data:{[field]:{nodes:[{...node,uri:'/protected/',hasPassword:true},{...node,uri:'/public/'}],pageInfo:{hasNextPage:false,endCursor:null}}}});
+  };
+  const nodes=await sitemapNodes();assert.equal(nodes.some(node=>node.uri==='/protected/'),false);assert.equal(nodes.length,2);
  }finally{process.env=before;globalThis.fetch=original;}
 });
 

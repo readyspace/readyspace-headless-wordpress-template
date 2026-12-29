@@ -1,25 +1,72 @@
-# Instantiate and migrate a site
+# WordPress to headless migration workflow
 
-Use GitHub **Use this template** to create one repository per site. Clone it in GitHub Desktop. Create `staging` from `main`, work on feature branches, review a PR into `staging`, deploy and accept staging, then review a PR from `staging` into `main`. The template itself is developed on a feature branch; it does not change any production website.
+Use one private evidence record per site. At every handoff, record the last verified step, outstanding risks, scope of existing approvals and the next check. Resume from that evidence after confirming the current state. A successful build proves only the build.
 
-Record production domain, staging domain, shared CMS origin, cPanel URL/account/app root/runtime, UltimateSales location URL **and API location ID**, brand/locale, all existing integration owners, and the legacy permalink structure. Store secrets in untracked `.env.local` locally and private server files/Node Selector variables. See `.env.example`. A CRM location UI URL is not an API credential.
+## 0. Discover the current site
 
-## Audit before migration
+The site owner identifies the authoritative repository and CMS, public origins and aliases, hosting and DNS owners, target audiences, business actions, legal content, languages, analytics properties and CRM location. Capture the current mobile and desktop journeys before editing. Record unavailable data as unknown.
 
-Export all public paths from WordPress/WPGraphQL, crawls, existing Rank Math XML sitemaps, redirects, GSC/Bing/backlink reports (where accessible). Include pages/posts, pagination, category/tag/author/date archives, languages, custom post types, query-based routes, feeds, attachments/media downloads, legacy sitemap paths and hostname-specific pages. Record original status, exact casing/trailing slash, canonical, robots, title/description, schema, images/alt, links, analytics and conversion behavior. Unknown traffic/backlinks remain unknown. Turn `config/url-register.example.json` into your real register; the example is not an inventory.
+Build a private URL register from WordPress exports, anonymous WPGraphQL, XML sitemaps, crawls, CDN/server/Rank Math redirects, traffic and backlink reports. Reconcile counts by source and type. Include home, nested pages, post paths, archives and pagination, search, feeds, attachments, uploads, downloads, campaigns, short links, alternate hosts, query permalinks and intentional errors. Keep the original response and the approved expected result separately. Resolve every removal, changed destination and new redirect with the owner.
 
-The starter resolves WordPress URI paths using `nodeByUri`, never relocates posts to `/blog`, and supports native Post/Page/Category/Tag/User plus blog-index ContentType and numbered archive `/page/N/` routes using cursor pagination. Set `WORDPRESS_POSTS_PER_PAGE` to the audited WordPress posts-per-page value (default 10, maximum 100). Menu location defaults to `PRIMARY` and must match the installed theme's GraphQL enum; an explicitly empty location disables CMS menus. Next does not impose a global trailing slash redirect. WP URI normalization and returned canonical must be compared with the site's baseline. `npm run audit:urls -- https://staging.example.com register.json results.json` verifies statuses/canonical paths without submitting forms.
+Record canonicals, robots, titles, descriptions, social cards, schema, navigation, visible copy, images, consent and conversion destinations. Trace each form from its wording through the stored fields and workflow to actual delivery. Treat a broken original journey as an issue for decision. Reproducing a broken form does not satisfy acceptance.
 
-**Per-site work remains required:** custom post types/taxonomies need GraphQL fragments and templates; plain `?p=` permalinks, date archives, feeds, localized/domain routes, custom sitemap names, application routes and legacy redirects need explicit tested adapters. Page-builder CSS/shortcodes/forms/embeds are not reproduced automatically. Content HTML is sanitized; scripts, iframes, unsafe attributes and inline styles are excluded. Rebuild those business features with reviewed React components. Preserve GHL funnels/calendar/checkout links and attribution; a 200 response is not a successful booking/payment/lead test. Never claim all legacy URLs survived based on this generic starter.
+## 1. Agree on architecture and isolation
 
-Existing upload URLs should remain served by the CMS/webserver under the audited original paths; arrange a fixed-origin uploads proxy or static mapping in cPanel if the public site formerly hosted them. Do not redirect article routes wholesale to the CMS. GraphQL returns media source URLs, binary media delivery is ordinary HTTPS rather than a WordPress data API. Rank Math redirects do not automatically execute on Next; recreate approved redirects in Next/server configuration and test query preservation.
+Create one repository per site with protected `staging` and `main`. Assign separate Next.js apps, private settings, CMS origins, databases and credentials to staging and production. Record CMS URL, GraphQL endpoint, app roots, Node/PHP versions, resource limits, SSL, caches, outbound policy, scheduled jobs and mail controls. Keep the public canonical origin constant across both builds.
 
-## Acceptance and release
+Use a sanitized, password-protected or more restrictive test CMS. An existing shared CMS requires a documented read-only staging exception. Use a disposable clone for plugin, editorial, privacy, cron and delivery tests. Disable outbound effects before first clone boot, including mail, live webhooks, workers and analytics. Keep block-all access on unused hosts. [Deployment](deployment.md) defines the reviewer gate.
 
-Install the companion plugin and required CMS plugins in the shared `cms.<domain>` instance, verify license/version compatibility, warm **all** required public SEO snapshots using `node --env-file=.env.local scripts/warm-seo.mjs audited-register.json`, revalidate the frontend caches, and run `npm run check:cms` with the private environment loaded. Keep CMS HTML noindex using host response headers, not global WordPress discourage-search indexing (that can leak noindex into Rank Math metadata used publicly). Keep production editorial canonical URL set in companion configuration. Place staging behind authentication/host access restrictions plus noindex: robots alone is not privacy.
+## 2. Prepare the frontend
 
-Test draft/future/private/password content never enters public pages/sitemaps/SEO; authorized previews render without public caching; editing/publishing/unpublishing/deleting/slugs/Rank Math settings purge both frontend targets; confirm TTL fallback. Compare every audited path's HTML metadata/schema and links. Test mobile/accessibility/performance, consent analytics, authorized CRM test contact receipt, pending confirmation, suppression/unsubscribe and newsletter test delivery with controlled recipients. No real leads/newsletters in generic CI. Review backup/restore, branch checks, app runtime, health and rollback before production approval. Do not switch DNS, migrate Academy, enable newsletter LIVE or merge automatically as template work.
+Use App Router, TypeScript and anonymous WPGraphQL. Set `WORDPRESS_POSTS_PER_PAGE` to the audited size (default 10, maximum 100) and confirm the theme's menu enum. Preserve hierarchy, case, encoding and slash behavior. Provide adapters for custom types, query routes, languages, feeds and historical redirects. Rebuild required builder shortcodes, styles, forms and embeds as reviewed components. Keep HTML sanitization enabled.
 
-## Technical search and AI visibility
+Check real phones or narrow viewports, tablet and desktop, zoom, keyboard focus, headings, contrast, touch targets, image sizing, long text, tables, menus and layout shifts. Inspect the favicon and touch icon. Use actual video titles, locally served approved poster images, accessible play controls and a working external fallback. Load the remote player on request. Test playback with the deployed script policy. Verify testimonial attribution, product relevance, book links, event journeys and external profile links including fragment targets. Compare FAQ text with visible content and JSON-LD. Keep factual claims traceable.
 
-Server-rendered semantic content, correct titles/canonicals/robots, factual JSON-LD, working links and XML sitemaps give crawlers usable content. Rank Math editorial settings remain authoritative through the GraphQL snapshot adapter. Do not fabricate ratings, FAQ answers, courses or business facts, nor promise search/AI ranking. Optional `llms.txt` needs reviewed site-specific text; it is not a required SEO standard. Submit verified production sitemap URLs to GSC and Bing after site acceptance; preserve verification and account ownership.
+## 3. Prove recovery before changing the source
+
+Back up the database, plugins, theme, uploads, redirects, server rules, DNS records, environments, scheduler and integration settings privately. Record checksums, retention, the recovery owner and a separate off-account copy. Restore to a disposable environment with outbound effects disabled. Check content counts, media, editor access and representative routes. Record the time to recover, the content freeze or final delta process and a tested routing reversal. Block production changes until recovery works.
+
+## 4. Integrate and verify
+
+Follow [WordPress and search](wordpress.md) and [forms and newsletters](integrations.md). Register every missing adapter with an owner and a test. Serve historical uploads from a reviewed manifest or a fixed-origin mapping. Verify MIME and actual bytes, avoid exposing the protected CMS and reconcile changed media at cutover. Recreate redirects on the active frontend or hosting layer. Check duplicate parameters, attribution, redirect loops and unrelated sibling routes.
+
+Run typecheck, tests, both builds and smoke checks in CI. Exercise publication, revisions, SEO changes, private/password/future content, slug changes, trash and recovery on the isolated CMS. Test cache freshness and withdrawal from rendered pages, lists, metadata and sitemaps. A fixture pass cannot close these checks.
+
+## 5. Accept protected staging
+
+Review a feature PR into staging. Deploy the exact reviewed commit using the [cPanel runbook](deployment.md). Check anonymous denial and reviewer access to pages, static assets, downloads and readiness. Verify noindex, no public staging sitemap and no live tracking, mail or CRM writes. Compare the actual serving commit and build assets, including encoded Next.js chunks, fonts, images and CSS. Check for stale workers and browser errors. Drill rollback.
+
+### URL audit
+
+Copy [the synthetic register](../config/url-register.example.json) to `url-register.private.json`. Use one file per origin. Each unique local `path` includes its exact query if needed. Supply the expected integer `status`, a production-relative `canonical` for HTML, production `noindex` where relevant and a `mime` without parameters. Supply `location` for redirects, using a path for the deployment origin or an absolute HTTPS URL for another origin. Use only safe read-only URLs with synthetic parameters. Omit secrets, personal data, confirmation links and actions.
+
+```sh
+# Set STAGING_ACCESS_FILE as described in deployment.md
+npm run audit:urls -- https://staging.example.com url-register.private.json audit-results-stage.json --staging https://example.com
+# Run again after authorized cutover
+npm run audit:urls -- https://example.com url-register.private.json audit-results-live.json
+```
+
+The staging pass requires anonymous 401/403 before every authenticated request, noindex on HTML and public production canonicals. The audit never follows redirects. It checks the first hop and writes a new private report. Use a fresh output name on reruns. Check final destinations, fragment targets, robots for specific crawlers, schema, body content, image bytes and interactive journeys separately. Keep environment-specific routes such as robots and XML in separate registers. Resolve every failure or document an explicit owner decision with impact and follow-up.
+
+## 6. Promote, observe and retire
+
+Compare the accepted staging tree with the proposed main release. Repeat acceptance after any change. Obtain review and CI on the staging-to-main PR, then verify the resulting main SHA and tree. Reconcile the final database and uploads delta, prepare cache invalidation and record the rollback trigger and operator. Obtain separate approval for routing, DNS, external sends and any exceptional network policy. Avoid unrelated nameserver, MX or TXT changes.
+
+After switch, recheck TLS, both hostname variants, serving SHA, assets, all public URLs, CMS privacy, protected staging, forms, sitemap and reporting. Monitor errors, delivery and regeneration through the next real publication. Reverse on private data exposure, broken critical journeys or unrecoverable readiness failure. Preserve new writes and delivery history. Report each pending observation with an owner.
+
+If a temporary rehearsal host exists, confirm zero app, cron, gateway, DNS and certificate dependencies. Retain a verified private recovery copy. With explicit removal approval, retire only that record, app and virtual host, archive remaining files and verify DNS expiry plus unaffected production and staging. Keep normal staging protected.
+
+## Release record
+
+Copy this table into the private site handoff. Record each result as passed, blocked, pending or inapplicable with a reason. Share sanitized summaries in PRs.
+
+| Evidence | Owner | Result, timestamp and private reference |
+| --- | --- | --- |
+| Scope, route counts, exceptions, missing adapters and consent purposes | Site owner | |
+| Isolation, checksums, restore and final delta | Hosting operator | |
+| Branch, SHA, tree, CI, plugin versions and schema checks | Developer | |
+| Gate, URL reports, screenshots, conversions, privacy and rollback | Reviewer | |
+| Main approval, cutover window, serving SHA and rollback decision | Release owner | |
+| Sitemap fetch, indexing samples, reporting sync, consent and delivery | Integration owners | |
+| Unresolved items, next checks and temporary host retirement | Site owner | |

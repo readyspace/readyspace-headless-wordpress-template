@@ -1,5 +1,10 @@
 [
-  {"path":"/","status":200,"canonical":"/","type":"homepage"},
-  {"path":"/existing-article/","status":200,"canonical":"/existing-article/","type":"post"},
-  {"path":"/category/example/","status":200,"canonical":"/category/example/","type":"category"}
+  {"path":"/","status":200,"canonical":"/","mime":"text/html","noindex":false,"type":"homepage"},
+  {"path":"/existing-article/","status":200,"canonical":"/existing-article/","mime":"text/html","noindex":false,"type":"post"},
+  {"path":"/category/example/page/2/","status":200,"canonical":"/category/example/page/2/","mime":"text/html","noindex":false,"type":"pagination"},
+  {"path":"/links?utm_source=test&utm_source=second","status":301,"location":"https://links.example.com/?utm_source=test&utm_source=second","type":"redirect"},
+  {"path":"/links/","status":301,"location":"https://links.example.com/","type":"redirect"},
+  {"path":"/?p=123","status":301,"location":"/existing-article/","type":"legacy-query"},
+  {"path":"/wp-content/uploads/example.png","status":200,"mime":"image/png","type":"upload"},
+  {"path":"/links/missing/","status":404,"type":"negative"}
 ]
