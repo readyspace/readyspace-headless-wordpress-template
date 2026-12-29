@@ -4,7 +4,16 @@
 
 Install maintained WordPress, WPGraphQL, Rank Math SEO and the WordPress.org [ReadySpace Headless SEO Bridge for Rank Math](https://wordpress.org/plugins/readyspace-headless-seo-bridge-for-rank-math/) on a disposable clone. Use this as the **only SEO bridge** for new migrations. Record exact versions, package provenance, file checksums, PHP compatibility and applicable PRO licenses. Complete Rank Math setup and verify titles, schema, social images, robots and native permalink settings. Expose only approved public fields and types in WPGraphQL.
 
-**Compatibility gate.** The included v2 renderer, fixtures, PHP tests and `check:cms` and `warm:seo` commands still use the [legacy snapshot contract](legacy-bridge.md). Those commands cannot qualify a directory installation. Do not copy the bundled plugin to a new site. Port and accept the following in the site branch before deployment.
+### Configure the directory bridge
+
+1. Confirm PHP DOM is available. Under **Rank Math SEO → General Settings → Others**, enable **Headless CMS Support**. Switch to Advanced Mode if needed. The directory plugin uses Rank Math's head generator internally in WordPress. Keep external REST access restricted. The Next.js client uses WPGraphQL exclusively.
+2. Under **Settings → ReadySpace SEO Bridge**, enter the canonical public origin without a path. Preserve WordPress Home, Site URL and the audited permalinks. Select only the public types that the frontend renders.
+3. Enable **SEO through WPGraphQL** and **Correct Rank Math schema addresses**. Keep the optional **Published-page SEO endpoint** off. Leave unrelated options off until reviewed. Check the actual settings against the installed release.
+4. Use a known title and description on a published fixture. Confirm the public canonical origin, honor intentional external canonicals and verify noindex exceptions. Validate the host block on direct CMS access independently.
+
+### Compatibility gate
+
+The included v2 renderer, fixtures, PHP tests and `check:cms` and `warm:seo` commands still use the [legacy snapshot contract](legacy-bridge.md). Those commands cannot qualify a directory installation. Do not copy the bundled plugin to a new site. Port and accept the following in the site branch before deployment.
 
 | Surface | Required change and proof |
 | --- | --- |
@@ -23,6 +32,10 @@ node --env-file=.env.local scripts/check-directory.mjs /known-public-post/
 ```
 
 The read-only probe issues [MigrationDirectoryCheck](../scripts/check-directory.mjs) over HTTPS without WordPress credentials. Allow the exact operation on the test gateway for the review. A pass confirms a representative ID, title and robots contract. Check plugin identity separately and compare the actual server-rendered head for every route type. For a site with no public example of a type, create a fixture only in the isolated test CMS.
+
+### Disposable directory test
+
+CI generates a separate [WordPress Playground blueprint](../scripts/directory-blueprint.mjs) with pinned directory releases. It runs the same probe query as an anonymous reader on a Post and Page, then checks SEO withdrawal after making the Post private and password-protecting the Page. It never loads the bundled bridge. This covers the pinned fixture only. Repeat on the actual site versions, gateway and rendered routes.
 
 ## Access and lifecycle
 
@@ -44,3 +57,16 @@ The read-only probe issues [MigrationDirectoryCheck](../scripts/check-directory.
 Treat sitemap discovery, Rank Math's reporting connection and visitor analytics as three separate checks. Confirm the owner, Google account, exact Search Console property and intended GA4 account, property and web stream. Reconnect privately through the plugin if authorized. Keep automatic tracking injection off when another integration owns measurement.
 
 On a restricted CMS, approve only the required HTTPS OAuth and reporting hosts, methods and scheduled Rank Math hooks. Keep general outbound, WP-Cron and mail policies intact. Check token renewal, successful API reads, imported rows for a known date range, dashboard freshness and the next unattended run. Distinguish an empty reporting window from a failed sync. Check consent denial, acceptance and duplicate page views in the browser separately. Never include tokens or personal records in a PR.
+
+## Reproduce the directory check locally
+
+From the template root, use Node 22 and a disposable Playground with a synthetic HTTPS CMS origin. Plugin downloads require network access. The fixture uses no site secrets or customer data.
+
+```sh
+mkdir -p tmp
+node scripts/directory-blueprint.mjs > tmp/directory.json
+npx --yes @wp-playground/cli@3.1.51 run-blueprint \
+  --blueprint=tmp/directory.json --site-url=https://cms.example.com --wp=6.8.3 --php=8.3
+```
+
+Keep the HTTPS site URL in this test. The default loopback origin can prevent Rank Math from generating metadata. The version pins reproduce the contract and should be reviewed separately for each site's production stack.

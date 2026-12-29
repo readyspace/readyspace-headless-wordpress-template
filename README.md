@@ -29,7 +29,7 @@ npm run dev
 
 Keep placeholders in `.env.example`. Set the public canonical origin, actual deployment origin, CMS endpoint, name, locale and menu in `.env.local`. Only public values belong in `NEXT_PUBLIC_*`. Store server settings outside web roots and Git. Leave integrations disabled.
 
-Run `npm run check`, `npm run build` and `npm run smoke` in a clean fixture checkout. CI exercises both deployment modes and the legacy PHP harness. For the separate directory contract, run `node --env-file=.env.local scripts/check-directory.mjs /known-public-page/` against an approved private test CMS. Site acceptance also requires [release evidence](docs/migration.md#release-record).
+Run `npm run check`, `npm run build` and `npm run smoke` in a clean fixture checkout. CI exercises both deployment modes, the legacy PHP harness and a separate WordPress.org bridge fixture. For the separate directory contract, run `node --env-file=.env.local scripts/check-directory.mjs /known-public-page/` against an approved private test CMS. Site acceptance also requires [release evidence](docs/migration.md#release-record).
 
 ## Operator guides
 
