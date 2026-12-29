@@ -1,5 +1,7 @@
 # Repository and Academy reference audit
 
+> Historical v2 reference for existing installations and fixtures only. New sites follow the [migration workflow](migration.md) and [directory bridge requirements](wordpress.md).
+
 Read-only inspection on 9 October 2026, Singapore time. No Academy deployment, CMS change, CRM submission, newsletter send or DNS change was performed for this template task.
 
 ## Evidence sources and actual state

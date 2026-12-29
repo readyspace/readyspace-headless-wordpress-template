@@ -1,6 +1,6 @@
 # GitHub Desktop, staging and cPanel deployment
 
-This starter uses `staging` for integration and `main` for reviewed production releases. Both frontends read one WordPress installation at `https://cms.<domain>`. The template task does not migrate Academy, create hosting resources or change live routing.
+This starter uses `staging` for integration and `main` for reviewed production releases. Use separate frontend and CMS environments by default. Follow the [migration workflow](migration.md) before the first deployment.
 
 ## First-time site setup
 
@@ -8,9 +8,7 @@ Create a new site repository from this template. Keep `main` and `staging`, requ
 
 Before migration, audit existing permalinks, CMS IDs, taxonomy/search/feed/sitemap behavior, redirects across WordPress/CDN/server layers, existing forms/CRM funnels, uploads and licensing. Take private backups and demonstrate an isolated restore. Reconcile content/media deltas immediately before any eventual site cutover. Keep this inventory with the site repository, without personal records or secrets.
 
-Install WPGraphQL, Rank Math and the supplied ReadySpace GraphQL extension in the shared CMS through the WordPress administrator's normal installation process. Use its documented flags and tests. There is no frontend `wp-json` or Rank Math REST adapter. Do not use a CMS-wide search-engine setting that turns all public Rank Math output into noindex; protect CMS HTML by hostname and verify the public GraphQL robots output independently. Restrict CMS admin by normal authentication/access controls without blocking the frontend's GraphQL connection. Leave newsletter processing OFF while setting up; follow [integration acceptance](integrations.md) before changing it.
-
-One CMS means publishing changes can affect both frontends. Code staging is not editorial content isolation. Use drafts/private posts and the authenticated preview flow for editorial tests; mark test content excluded before any publication if the CMS newsletter worker is active. Never clone a live CMS publisher into a second sending installation.
+Complete the [directory bridge port and CMS acceptance](wordpress.md) in the site repository. Use a sanitized CMS clone where writes, mail and scheduled jobs cannot reach production. A shared live CMS requires a documented read-only exception for staging. Never clone an active newsletter sender. Follow [integration acceptance](integrations.md) separately.
 
 ## Hosting layout and runtime
 
@@ -41,15 +39,37 @@ Keep the CMS on its separate virtual host. Configure HTTPS, public asset serving
 
 Copy `.env.example` into each private server environment file and fill it through secure hosting controls. Never commit it or put credentials in clone URLs. Use a repository-specific read-only deploy key when the site repository is private.
 
-Staging requires `SITE_ENV=staging`, production `SITE_URL`, separate staging `DEPLOYMENT_URL`, and the shared `WORDPRESS_GRAPHQL_URL`. Production requires `SITE_ENV=production` and matching public `SITE_URL`/`DEPLOYMENT_URL`. Both environments must use HTTPS and a separate CMS origin. Secrets remain server-only; the bootstrap rejects a release/environment mismatch. Keep any cPanel environment values aligned with the private file, because externally set variables take precedence over dotenv files.
+Staging requires `SITE_ENV=staging`, production `SITE_URL`, separate staging `DEPLOYMENT_URL`, and the staging CMS `WORDPRESS_GRAPHQL_URL`. Production requires `SITE_ENV=production` and matching public `SITE_URL`/`DEPLOYMENT_URL`. Both environments must use HTTPS and a separate CMS origin. Secrets remain server-only; the bootstrap rejects a release/environment mismatch. Keep any cPanel environment values aligned with the private file, because externally set variables take precedence over dotenv files.
 
 CRM signup defaults to disabled. Staging signup requires explicit test-only location/token configuration and the staging approval flag; it must never fall back to the production location. Analytics delivery remains off on staging. CMS newsletter mode is a CMS setting, not a frontend environment toggle; deploying this app cannot safely turn it on or off. See [integrations](integrations.md).
 
 Changing build-time public configuration requires a new build even when the Git commit is unchanged. Retain per-release environment files with the corresponding build. A frontend rollback selects that prior pair, but inherited cPanel/NodeSelector environment values still take precedence: separately restore any changed hosting variables before accepting recovery. A rollback does not revoke credentials, recall mail or reverse CMS/CRM records.
 
+## Protect staging before deployment
+
+The scripts verify an existing gate. They do not install one. Configure an HTTPS-only reviewer gate upstream of the entire staging app, including static paths, API routes and `/api/health?ready=1`. Deny anonymous users with 401 or 403, prevent shared caching, keep noindex and limit any certificate challenge exemption to its exact path. Never send credentials over HTTP. Restrict direct origin access and test the CDN and origin. Retain stricter blocks on CMS staging and rehearsal. Keep the production CMS behind separate host and WordPress login controls with a restricted machine path for GraphQL.
+
+Create an owner-only, regular JSON file outside Git, app releases and web roots (mode 600 in a private directory). Use the exact HTTPS origin without a trailing slash, one header and a short-lived reviewer credential. Example with a placeholder only:
+
+```json
+{"origin":"https://staging.example.com","header":"Cookie","value":"reviewer=REPLACE_PRIVATELY"}
+```
+
+The other supported header is `Authorization`. Never paste the value into shell arguments, PRs or reports. Export only the path in the operator shell for staging deploy, rollback and URL checks.
+
+```sh
+export STAGING_ACCESS_FILE=/home/ACCOUNT/private/SITE/reviewer.json
+```
+
+The [reviewer check](../scripts/staging-access.mjs) verifies anonymous denial before using the header, pins the HTTPS origin and never follows redirects. The initial check allows an unavailable backend behind the gate during first setup. After selection, require a 200 response, `ok: true` and the exact SHA. Production and the temporary loopback candidate receive no reviewer header. Remove the shell variable after staging. Renew expiring sessions before release and keep an independent recovery path.
+
+**Custom launcher warning.** Stock deploy and rollback manage `app.js`. They stop when an existing staging launcher differs from the selected release. A gate implemented in that launcher needs a reviewed host adapter that preserves the gate, login entry point, server rules and private configuration through selection and reversal. Do not remove a gate to pass a probe. Hosts using login redirects or network-only denial need a compatible check before deployment.
+
+Check disk and memory headroom, the selected Node virtual environment, file traversal and generated asset permissions. Confirm hosting tools can update their managed server rules. Protect private paths and avoid recursive permission changes. Verify browser requests for actual build assets and check that anonymous requests remain blocked through a restart.
+
 ## Staging deployment
 
-1. In GitHub Desktop, fetch/pull the site's `staging`, complete changes and checks, review the diff, commit and push.
+1. Merge the approved feature PR into staging after CI. In GitHub Desktop, fetch the resulting staging revision and record its exact hash and tree.
 2. In cPanel Git Version Control, use **Update from Remote** on the staging checkout. Verify branch, clean tree and the exact reviewed commit.
 3. In the owning account's Terminal, activate the application's configured Node runtime. Run the checked-in script with real private paths and the exact reviewed hash:
 
@@ -63,7 +83,7 @@ bash /home/ACCOUNT/repositories/SITE-staging/scripts/deploy.sh \
   REVIEWED_40_CHARACTER_COMMIT
 ```
 
-The script checks account/path/config/branch safety, performs fetch plus fast-forward-only pull, and refuses a hash different from the reviewed commit. It archives that commit into a fresh release, installs locked dependencies, validates the environment, runs TypeScript/tests/build and starts a temporary loopback candidate. Candidate readiness checks the actual CMS/schema and reports the exact commit. Only then does the script atomically select `current`, touch Passenger's restart marker and verify the public readiness response/serving commit. It retains prior browser assets and the previous release pointer.
+The script checks account/path/config/branch safety, performs fetch plus fast-forward-only pull, and refuses a hash different from the reviewed commit. It archives that commit into a fresh release, installs locked dependencies, validates the environment, runs TypeScript/tests/build and starts a temporary loopback candidate. Candidate readiness checks the actual CMS/schema and reports the exact commit. Only then does the script atomically select `current`, touch Passenger's restart marker and verify the hosted readiness response and serving commit. It retains prior browser assets and the previous release pointer.
 
 If hosted verification fails after selection, it reselects the previous release and checks serving recovery. If the host fails to restart, it explicitly reports recovery as unverified; use cPanel Restart and confirm the commit before continuing. For the first release there is no previous app: the failed selection is removed. Keep pre-migration public routing/site files intact until a separate accepted cutover plan exists.
 
@@ -85,6 +105,6 @@ bash /home/ACCOUNT/repositories/SITE-production/scripts/rollback.sh \
   EXPECTED_CURRENT_40_CHARACTER_COMMIT
 ```
 
-The rollback requires built releases inside this application's own release tree, matching environments, the exact current hash and the same deployment lock. It selects the saved previous release and environment file, restarts and verifies its public commit/readiness. Inherited hosting variables require the separate reconciliation described above. If a command fails, an interrupt/termination signal arrives, or readiness fails after mutation begins, it reselects the original release and reports recovery evidence. An abrupt host/power failure cannot run a shell trap; inspect the selected pointer and candidate's `.prior-release` recovery record, then independently verify the serving commit. A successful reversal atomically saves the forward release as the next reversal target. Preserve failed releases and private logs for diagnosis.
+The rollback requires built releases inside this application's own release tree, matching environments, the exact current hash and the same deployment lock. It selects the saved previous release and environment file, restarts and verifies its hosted commit and readiness. Inherited hosting variables require the separate reconciliation described above. If a command fails, an interrupt/termination signal arrives, or readiness fails after mutation begins, it reselects the original release and reports recovery evidence. An abrupt host/power failure cannot run a shell trap; inspect the selected pointer and candidate's `.prior-release` recovery record, then independently verify the serving commit. A successful reversal atomically saves the forward release as the next reversal target. Preserve failed releases and private logs for diagnosis.
 
-This operation restores frontend code only. It does not restore SQL, modify the shared CMS, reset newsletter history, alter contacts/orders or undo DNS. A code rollback can require disabling an incompatible CMS schema change through a separate reviewed plan. Never overwrite new editorial/customer records with an old backup without reconciling them. Keep at least the current and previous tested releases until recovery is accepted; do not delete a selected release or auto-prune private evidence.
+This operation restores frontend code only. It does not restore SQL, modify the CMS, reset newsletter history, alter contacts/orders or undo DNS. A code rollback can require disabling an incompatible CMS schema change through a separate reviewed plan. Never overwrite new editorial/customer records with an old backup without reconciling them. Keep at least the current and previous tested releases until recovery is accepted; do not delete a selected release or auto-prune private evidence.

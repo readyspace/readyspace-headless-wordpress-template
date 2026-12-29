@@ -2,7 +2,22 @@
 
 All integrations are disabled until configured. WordPress content and SEO use WPGraphQL exclusively. The server-side HTTP APIs in this document belong to the CRM, Cloudflare and Redis; they are not WordPress REST APIs. This starter does not make WordPress administrative HTTP calls.
 
-## Lead and newsletter signup
+## Map each conversion before cutover
+
+Inventory every builder form, booking, funnel and checkout. Capture the visible promise, required fields, consent text, destination, owner, tags, automation, error state, redirect and attribution. Confirm the exact UltimateSales.AI location and API location ID with the owner. Record private identifiers outside public Git.
+
+Create distinct native UltimateSales.AI forms for separate purposes where selected. Replace the audited builder embeds only on the new frontend. Use a reviewed embed or hosted link with a fallback. Check narrow layouts, keyboard use, script policy, bot protection, duplicate submissions and confirmation states. Use a dedicated test location and synthetic addresses on staging. A native form runs outside the local signup handler, so check its own provider controls and automations.
+
+| Purpose | Evidence required |
+| --- | --- |
+| Enquiry | A unique message reaches the intended inbox or assigned owner, with body and reply routing intact. Check mail failures and provider logs. Registration notices alone fail |
+| Event or invitation | The intended event workflow receives the correct fields and no newsletter permission is added |
+| Article newsletter | The exact signup creates pending consent. A recipient click confirms the intended address, clears pending and records a timestamp and policy version. Test duplicate clicks and withdrawal |
+| Booking or purchase | Verify the intended destination and attribution. Exercise completion only in an approved sandbox |
+
+A shared source tag, subscriber account or successful HTTP response cannot establish consent. Keep other brands, existing lists, event attendees and enquiries separate. Preserve historical suppression and DND. Escalate changed destinations or broken legacy workflows for owner decision.
+
+## Optional local lead and newsletter handler
 
 `SignupForm` posts to the local `/api/signup` handler. The handler checks an exact deployment origin, a custom same-origin header, JSON content type, bounded input/body size, affirmative permission, a honeypot, a trusted proxy IP, an atomic shared rate limit and server-verified Turnstile. Responses never reveal whether an email is subscribed, suppressed or already present. Credentials remain in server route modules and private environment settings.
 
@@ -48,17 +63,15 @@ Staging uses `DEPLOYMENT_URL` for origin checks and never falls back to producti
 
 ## WordPress publication newsletter plugin
 
-Audited upstream source: [WP-Ultimatesales.ai-Newsletter-Plugin](https://github.com/readyspace/WP-Ultimatesales.ai-Newsletter-Plugin), commit `6c61cb991ee46b8c9d0c9698de83c368bfbbcd85`, on 2026-10-09. Its current version is `0.3.0-alpha.2`, a developer preview requiring maintainer acceptance. Its README states licensing is pending, with no additional reuse/redistribution grant. The starter links to it and does not bundle its source. Resolve the licence with its maintainer before redistributing it or treating it as a production dependency.
+For sites with article emails, install [Newsletter for UltimateSales.AI](https://wordpress.org/plugins/readyspace-newsletter-for-ultimatesales-ai/) separately from WordPress.org. Record the version and checksums and follow its [installation guide](https://github.com/readyspace/WP-Ultimatesales.ai-Newsletter-Plugin/blob/main/docs/INSTALLATION.md). Confirm supported WordPress and PHP versions, required modules, HTTPS admin, database locks and the scheduler. Keep it Off. The plugin handles publication delivery. Signup and confirmation require a separate workflow.
 
-The plugin runs inside WordPress on first publication, delays five minutes, and emails a 10–150-word explicit Excerpt. It excludes the existing archive on activation and does not resend edits/republishes. It checks the public article's status, canonical, single H1 and indexing state before a campaign. Signup and confirmation workflows must already exist. It reads confirmed eligible contacts and rejects pending/unsubscribed/DND contacts. These behaviors are supported by the inspected PHP implementation, not assumptions about the repository name.
+1. **Identity and audience.** Approve the From display name and address, Reply-To, legal name, postal address, timezone, public privacy URL and unsubscribe path. Confirm domain authentication, location ID and an assigned campaign owner visible in the location staff list. Obtain approval before changing staff access. Verify three distinct pending, confirmed and unsubscribed tags. Allow confirmed opt-ins only. Exclude pending, withdrawn, bounced, complained, suppressed and DND contacts.
+2. **Least privilege.** Keep the plugin configuration private and enter its location-only token in the supported administrator screen. Verify required scopes for the installed version, including `contacts.readonly`, `users.readonly`, `emails/campaigns.readonly` and `emails/campaigns.write`. Keep signup credentials separate. Limit approved HTTPS traffic to provider operations and public article checks. If campaign readback requires Google storage, restrict GET to that location's campaign files without CRM credentials or redirects. Stop on body mismatch.
+3. **Off and draft checks.** On a disposable CMS and test location, check archive exclusion, duplicate-send ledger, job health, suppression and unsubscribe. Verify the saved draft body, sender, footer, links and eligible recipient count. Check the installed first-publication rules, including the five-minute delay and explicit 10–150 word excerpt where applicable. Confirm a public 200 article with the right canonical, H1 and indexing state before delivery.
+4. **Controlled delivery.** Obtain explicit approval for a single test recipient and Live test. Independently verify the exact one-address audience before sending. Stop on any extra recipient. Record queueing, provider acceptance, reported delivery, inbox placement, confirmation click, reply and unsubscribe as separate observations. Recheck suppression. Never silently retry uncertain sends. Reconcile the ledger and provider report first.
+5. **Operation.** Require separate approval for ongoing Live delivery. Run only the plugin's scoped job at its documented interval (one minute for the tested setup). Verify heartbeat, next unattended publication and no resend on edits. Preserve the ledger across recovery. Reverify after configuration changes. To pause, turn delivery Off and assess the signup workflow separately.
 
-Follow upstream [installation](https://github.com/readyspace/WP-Ultimatesales.ai-Newsletter-Plugin/blob/6c61cb991ee46b8c9d0c9698de83c368bfbbcd85/docs/INSTALLATION.md) and [operations](https://github.com/readyspace/WP-Ultimatesales.ai-Newsletter-Plugin/blob/6c61cb991ee46b8c9d0c9698de83c368bfbbcd85/docs/OPERATIONS.md). It requires single-site WordPress, PHP 8.1+ (OpenSSL, DOM, JSON, libxml), database advisory locks, HTTPS administration and a reliable scoped cron runner. Its private integration needs `contacts.readonly`, `users.readonly`, `emails/campaigns.readonly` and `emails/campaigns.write`, distinct from the frontend signup token.
-
-Put its `RS_NEWSLETTER_CONFIG` in private `wp-config.php`: location; the three distinct consent tags; CMS/public HTTPS origins; brand; sender/reply addresses; timezone; legal name/postal address; same-public-origin privacy URL; and preview text. Enter the token using its native WordPress administrator screen, which encrypts it. Preserve the legacy `cleverspeed-newsletter` folder/options/ledger. The upstream native admin + scoped WP-CLI verification and cron instructions require no WordPress REST calls.
-
-Keep delivery Off until isolated provider/draft/subscriber/unsubscribe acceptance is recorded; then test Draft-only before a controlled, explicitly approved Live test. Configuration changes invalidate verification. Preserve the duplicate-send ledger and reconcile uncertain outcomes rather than deleting history. The source's prior pilot WordPress version is not certification across supported versions.
-
-**Shared CMS safety:** installing/enabling this plugin acts on the CMS publication stream, independent of the frontend branch. A staging Next.js build must never change its mode, verified flag, credential, recipient tags or cron. The public origin in the CMS plugin must be the intended production frontend. A shared live CMS is unsuitable for newsletter acceptance tests: use an isolated CMS and test location. This template work does not install or enable the plugin, send a campaign, or publish a test article on the live CMS.
+Never allow a clone or a staging deployment to operate a live publisher. Keep general cron, outbound restrictions and WordPress mail policy unchanged unless separately approved. CI creates no real contact or campaign.
 
 ## Analytics, verification, maps and reviews
 

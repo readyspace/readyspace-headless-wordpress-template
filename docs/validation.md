@@ -1,5 +1,7 @@
 # Validation record
 
+> Historical v2 reference for existing installations and fixtures only. New sites follow the [migration workflow](migration.md) and [directory bridge requirements](wordpress.md).
+
 Template work on 9 October 2026, Singapore time. No production deployment, DNS cutover, real CRM signup or newsletter send was performed.
 
 ## Frontend and deployment checks
@@ -12,7 +14,7 @@ Template work on 9 October 2026, Singapore time. No production deployment, DNS c
 - Deployment/rollback Bash syntax and `app.js` syntax passed. No real cPanel deployment/restart/rollback was executed.
 - Dependency installation reported zero known audit vulnerabilities at inspection. This is a point-in-time registry report.
 
-The HTTP fixture runs only local servers and never reaches WordPress/HighLevel accounts. CI repeats TypeScript/tests/build/smoke for staging and production and runs native PHP syntax/harness plus isolated WordPress integration blueprint checks. See [WordPress validation](wordpress.md) for the companion bridge's PHP and isolated CMS evidence.
+The HTTP fixture runs only local servers and never reaches WordPress/HighLevel accounts. CI repeats TypeScript/tests/build/smoke for staging and production and runs native PHP syntax/harness plus isolated WordPress integration blueprint checks. See [Legacy WordPress validation](legacy-bridge.md) for the companion bridge's PHP and isolated CMS evidence.
 
 ## Remaining per-site acceptance
 

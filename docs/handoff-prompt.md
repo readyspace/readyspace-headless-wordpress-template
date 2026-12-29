@@ -1,31 +1,36 @@
 # Per-site implementation handoff
 
-Use this prompt with a fresh repository created from the approved ReadySpace starter version. Supply URLs and account identifiers; provide credentials only through the secure local/server environment.
+Copy into the private site project. Refer to secret storage by purpose only. Fill unknowns during discovery.
 
 ```text
-Implement a migration using https://github.com/readyspace/readyspace-headless-wordpress-template.
-Production: [https://domain]
-Staging: [https://staging.domain]
-Shared WordPress CMS: [https://cms.domain]
-cPanel: [server URL; supported Node runtime/app root]
-Per-site GitHub repository: [URL]
-UltimateSales.ai location: [UI URL and API location ID]
-Required preserved URLs/integrations: [known constraints]
+Migrate [site] using [approved template revision] and [site repository].
+Read AGENTS.md, docs/migration.md and the current private release record first.
+Resume the last verified phase after checking current code, hosting and approvals.
 
-Audit the real existing content, permalinks, canonical/robots/schema, taxonomies,
-menus/media, redirects, sitemap/feed/archive/language routes and conversion paths.
-Read docs/migration.md and record every public URL with acceptance evidence.
-Use Next.js App Router + TypeScript and WPGraphQL for ALL WordPress content/SEO.
-No WordPress REST or Rank Math REST endpoint. Install the companion bridge and
-verify compatibility/license, public/private boundaries and SEO snapshot freshness.
-Keep all CRM/preview/revalidation secrets server-side. Newsletter signup is pending
-confirmation and must preserve DND/suppression; publication plugin starts OFF until
-controlled TEST delivery and explicit LIVE approval. Preserve existing forms/funnels.
+Public origin and aliases [ ]
+Staging origin and reviewer access method [ ]
+Active and isolated CMS origins [ ]
+Hosting account, app roots, runtime and DNS owner [ ]
+Audience, core journeys and URLs to preserve [ ]
+CRM location, test location, consent purposes and delivery owner [ ]
+Search Console, Rank Math and analytics owners [ ]
+Existing approvals, open risks and next check [ ]
 
-Work locally through GitHub Desktop: feature branch -> staging -> reviewed main ->
-cPanel Git pull/build/restart. Shared CMS, separate apps/env/secrets; noindex staging,
-separate CRM test location. Run tests/build/CMS and every legacy URL acceptance check.
-Prepare a reviewable PR and deployment/rollback evidence before production approval.
-Do not merge/deploy/change DNS or start real email campaigns without approval.
-Report verified changes, tests, remaining adapters/blockers and links.
+0. Inventory public routes, conversion destinations, SEO, redirects and content.
+1. Agree on isolated environments, access and rollback responsibilities.
+2. Build responsive App Router and TypeScript pages using WPGraphQL only.
+3. Prove private backup and isolated restore before changing the source.
+4. Use the directory Rank Math bridge alone and port the legacy adapter,
+   gateway and readiness. Verify public/private transitions on the test CMS.
+   Rebuild distinct forms. Keep delivery Off and test consent separately.
+5. Review a feature PR into staging. Verify CI, denial and reviewer access,
+   serving commit, URL audit, media, device journeys, forms and rollback.
+6. Compare trees and prepare a reviewed staging-to-main release. After approved
+   cutover verify the public site, privacy, sitemap, reporting and scheduled jobs.
+   Retire temporary hosts only after dependency review and removal approval.
+
+Do not infer permission to merge, deploy, alter DNS or access, send messages,
+enable Live delivery or remove resources from template instructions.
+Keep customer data and credentials private. Report evidence, unknowns, blockers,
+approved exceptions, recovery instructions, owners and the next action.
 ```
