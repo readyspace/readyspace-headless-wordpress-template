@@ -14,9 +14,8 @@
     "test": "node --conditions=react-server --import tsx --test tests/*.test.ts tests/*.test.mjs",
     "check": "npm run typecheck && npm test",
     "audit:urls": "node scripts/audit-urls.mjs",
-    "check:cms": "node scripts/check-cms.mjs",
+    "check:cms": "node scripts/check-directory.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "warm:seo": "node scripts/warm-seo.mjs",
     "check:directory": "node scripts/check-directory.mjs"
   },
   "keywords": [],

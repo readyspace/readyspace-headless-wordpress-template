@@ -6,7 +6,7 @@ Read-only inspection on 9 October 2026, Singapore time. No Academy deployment, C
 
 ## Evidence sources and actual state
 
-The existing template at `444e42f5077ba1505c84f6845c2710a7e2b3e5b4` used Next.js Pages Router, JavaScript and Faust. Its Rank Math adapter used the headless REST endpoint. This upgrade replaces that data adapter and Pages Router rather than carrying them into the new starter. WordPress content, SEO, taxonomy, navigation and media metadata in the starter use WPGraphQL exclusively. Rank Math is an editorial SEO plugin; it does **not** natively provide all those SEO fields through WPGraphQL. The supplied schema extension is a separate integration that must pass the compatibility tests described in its WordPress documentation.
+The existing template at `444e42f5077ba1505c84f6845c2710a7e2b3e5b4` used Next.js Pages Router, JavaScript and Faust. Its Rank Math adapter used the headless REST endpoint. This upgrade replaces that data adapter and Pages Router rather than carrying them into the new starter. WordPress content, SEO, taxonomy, navigation and media metadata in the starter use WPGraphQL exclusively. Rank Math is an editorial SEO plugin; it does **not** natively provide all those SEO fields through WPGraphQL. See the [WordPress.org bridge setup](wordpress.md) for the current GraphQL contract.
 
 The project-folder Academy checkout was clean on `staging` at `b1be5aca8700dab6ad4fe696a0330912e6d11616`. Its 6 October README described an undeployed local MVP. That checkout is stale: it cannot establish the current hosting result.
 
@@ -28,7 +28,7 @@ Reference repository: [ReadySpace Academy headless WordPress](https://github.com
 
 - Build and test an isolated release from an exact reviewed Git commit before selecting it. Keep source checkouts, runtime releases, private settings and public document roots separate.
 - Preserve the existing permalink inventory, encoded path spelling, query parameters, authoritative redirects, media addresses and feed/sitemap addresses. Discover collisions before choosing a route winner. Academy's unusual encoded slug and duplicate lost-password identities demonstrate why a generic migration cannot presume every slug maps one-to-one.
-- Fail closed for draft/private/password-protected content and publication withdrawal. An old snapshot must not resurrect withdrawn content after an access-denied or not-found response.
+- Fail closed for draft/private/password-protected content and publication withdrawal. Cached responses must not resurrect withdrawn content after an access-denied or not-found response.
 - Keep staging noindex, gate sending integrations, and distinguish a click or HTTP 200 from a confirmed booking, subscription or purchase.
 - Use exact canonical/content identity checks before accepting SEO output. Academy found Rank Math can report a successful head response for a WordPress 404, so a frontend page must not blindly accept unrelated metadata.
 - Validate the actual serving release after restart. Academy's LiteSpeed worker once continued serving an older release after `tmp/restart.txt` was touched. This starter verifies the commit through the public readiness endpoint and restores the previous pointer on mismatch; account-specific process signalling is not copied.

@@ -8,7 +8,7 @@ Create a new site repository from this template. Keep `main` and `staging`, requ
 
 Before migration, audit existing permalinks, CMS IDs, taxonomy/search/feed/sitemap behavior, redirects across WordPress/CDN/server layers, existing forms/CRM funnels, uploads and licensing. Take private backups and demonstrate an isolated restore. Reconcile content/media deltas immediately before any eventual site cutover. Keep this inventory with the site repository, without personal records or secrets.
 
-Complete the [directory bridge port and CMS acceptance](wordpress.md) in the site repository. Use a sanitized CMS clone where writes, mail and scheduled jobs cannot reach production. A shared live CMS requires a documented read-only exception for staging. Never clone an active newsletter sender. Follow [integration acceptance](integrations.md) separately.
+Complete the [directory bridge configuration and CMS acceptance](wordpress.md) in the site repository. Use a sanitized CMS clone where writes, mail and scheduled jobs cannot reach production. A shared live CMS requires a documented read-only exception for staging. Never clone an active newsletter sender. Follow [integration acceptance](integrations.md) separately.
 
 ## Hosting layout and runtime
 

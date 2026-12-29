@@ -25,7 +25,7 @@ const load = cache(async (path:string) => {
     const direct=await resolveUri(path);
     if(direct?.node && ['Page','Post'].includes(direct.node.__typename)) return {...direct,preview:false,page:1,base:path,posts:null};
   }
-  const result=await resolveUri(uri,page,path);
+  const result=await resolveUri(uri,page);
   if(!result) notFound();
   let posts=result.node?.posts||null;
   if(result.node?.__typename==='ContentType' || (!result.node && uri==='/')) posts=await postsPage(page);
@@ -47,10 +47,10 @@ export default async function WordPressPage({params}:{params:Promise<{slug?:stri
   if(!data) return <><h1>{config.name}</h1><p>Configure this starter using the repository setup guide.</p></>;
   const {node,seo,preview,posts,page,base}=data;
   if(node && !['Post','Page','Category','Tag','User','ContentType'].includes(node.__typename)) notFound();
-  const schema=!preview && seo?.ready && seo.jsonLd ? serializeSchema(seo.jsonLd,config.siteUrl,config.cmsOrigin):null;
+  const graphs = preview ? [] : (seo?.jsonLd ?? []).map(json=>serializeSchema(json,config.siteUrl,config.cmsOrigin));
   return <>
     {preview&&<aside className="preview">Editor preview · <a href="/api/exit-preview">Exit preview</a></aside>}
-    {schema&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:schema}} />}
+    {graphs.map((schema,index)=>schema && <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{__html:schema}} />)}
     <article>
       <h1>{plainText(node?.__typename==='ContentType'?config.name:(node?.title||node?.name||config.name))}{page>1?` — Page ${page}`:''}</h1>
       {node?.__typename==='Post'&&<p>{node.date&&<time dateTime={node.date}>{node.date.slice(0,10)}</time>} {node.author&&<> · <a href={node.author.node.uri}>{node.author.node.name}</a></>}</p>}

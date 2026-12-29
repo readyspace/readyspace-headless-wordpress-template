@@ -1,4 +1,6 @@
-import { sitemapNodes, resolveUri } from '@/lib/content';
+import { sitemapNodes } from '@/lib/content';
+import { hasPublicSeo } from '@/lib/operations.mjs';
+import { directives } from '@/lib/seo';
 import { siteConfig } from '@/lib/config';
 import { publicUrl } from '@/lib/paths';
 export const dynamic='force-dynamic';
@@ -6,13 +8,15 @@ const xml=(value:string)=>value.replace(/[<>&"']/g,ch=>({'<':'&lt;','>':'&gt;','
 export async function GET() {
   const config=siteConfig();
   if(config.environment!=='production') return new Response('Not available',{status:404});
-  const nodes=await sitemapNodes(),home=await resolveUri('/');
-  nodes.unshift({__typename:'Page',uri:'/',readyspaceSeo:home?.seo||undefined});
-  if(config.seoRequired && nodes.some(node=>!node.readyspaceSeo?.ready)) return new Response('SEO snapshots require warming before sitemap publication',{status:503,headers:{'Cache-Control':'no-store'}});
+  const nodes=await sitemapNodes();
+  if(nodes.some(node=>!node.uri || !hasPublicSeo(node))) {
+    return new Response('Rank Math metadata unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
+  }
   const urls=new Map<string,string>();
   for(const node of nodes) {
-    if(!node.uri || node.readyspaceSeo?.robots?.includes('noindex') || (config.seoRequired && !node.readyspaceSeo?.ready)) continue;
-    const url=publicUrl(node.readyspaceSeo?.canonical||node.uri,config.siteUrl,config.cmsOrigin);
+    const seo=node.headlessSeo;
+    if(!node.uri || !seo || directives(seo).has('noindex')) continue;
+    const url=publicUrl(seo.canonical||node.uri,config.siteUrl,config.cmsOrigin);
     if(new URL(url).origin!==config.siteUrl) continue;
     urls.set(url,`<url><loc>${xml(url)}</loc>${node.modified?`<lastmod>${xml(node.modified)}</lastmod>`:''}</url>`);
   }

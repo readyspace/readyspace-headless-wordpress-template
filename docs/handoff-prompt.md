@@ -20,8 +20,8 @@ Existing approvals, open risks and next check [ ]
 1. Agree on isolated environments, access and rollback responsibilities.
 2. Build responsive App Router and TypeScript pages using WPGraphQL only.
 3. Prove private backup and isolated restore before changing the source.
-4. Use the directory Rank Math bridge alone and port the legacy adapter,
-   gateway and readiness. Verify public/private transitions on the test CMS.
+4. Configure only the WordPress.org Rank Math SEO bridge. Test the gateway,
+   archives and readiness. Verify public/private transitions on the test CMS.
    Rebuild distinct forms. Keep delivery Off and test consent separately.
 5. Review a feature PR into staging. Verify CI, denial and reviewer access,
    serving commit, URL audit, media, device journeys, forms and rollback.

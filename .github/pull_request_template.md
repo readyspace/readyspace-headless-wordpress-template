@@ -5,7 +5,7 @@ Describe the template improvement or site release, the intended branch and what 
 ## Automated checks
 
 - [ ] Typecheck, dependency audit, tests, both builds and fixture smoke checks
-- [ ] Deployment syntax and PHP checks. Identify the bridge contract tested
+- [ ] Deployment syntax, PHP fixture lint and WordPress.org bridge integration checks
 
 ## Site acceptance
 

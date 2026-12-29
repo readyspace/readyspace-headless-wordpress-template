@@ -36,29 +36,6 @@ jobs:
           bash -n scripts/deploy.sh
           bash -n scripts/rollback.sh
           node --check app.js
-  wordpress-syntax:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - name: Lint the legacy schema extension and PHP checks
-        run: find wordpress -type f -name '*.php' -print0 | xargs -0 -r -n 1 php -l
-      - name: Exercise plugin parsing and access guards
-        run: php wordpress/readyspace-headless/tests/run.php
-  wordpress-integration:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Verify the legacy bridge in disposable WordPress with WPGraphQL and Rank Math
-        run: |
-          npx --yes @wp-playground/cli@3.1.51 run-blueprint \
-            --blueprint=wordpress/readyspace-headless/tests/blueprint.json \
-            --wp=6.8.3 --php=8.3 \
-            --mount="$PWD/wordpress/readyspace-headless:/wordpress/wp-content/plugins/readyspace-headless"
   wordpress-directory:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -67,8 +44,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check the WordPress.org SEO bridge in a separate disposable CMS
+      - name: Generate and lint the WordPress.org bridge fixture
         run: |
           node scripts/directory-blueprint.mjs > "$RUNNER_TEMP/directory.json"
+          node scripts/lint-blueprint.mjs "$RUNNER_TEMP/directory.json"
+      - name: Verify frontend queries against the WordPress.org bridge in disposable WordPress
+        run: |
           npx --yes @wp-playground/cli@3.1.51 run-blueprint \
             --blueprint="$RUNNER_TEMP/directory.json" --site-url=https://cms.example.com --wp=6.8.3 --php=8.3

@@ -11,31 +11,32 @@ Install maintained WordPress, WPGraphQL, Rank Math SEO and the WordPress.org [Re
 3. Enable **SEO through WPGraphQL** and **Correct Rank Math schema addresses**. Keep the optional **Published-page SEO endpoint** off. Leave unrelated options off until reviewed. Check the actual settings against the installed release.
 4. Use a known title and description on a published fixture. Confirm the public canonical origin, honor intentional external canonicals and verify noindex exceptions. Validate the host block on direct CMS access independently.
 
-### Compatibility gate
+### Frontend contract
 
-The included v2 renderer, fixtures, PHP tests and `check:cms` and `warm:seo` commands still use the [legacy snapshot contract](legacy-bridge.md). Those commands cannot qualify a directory installation. Do not copy the bundled plugin to a new site. Port and accept the following in the site branch before deployment.
+The [shared GraphQL documents](../src/lib/operations.mjs) are used directly by the application and disposable WordPress checks. Configure gateway access for the exact operations and variable bounds. Only the editor preview operation uses WordPress user credentials.
 
-| Surface | Required change and proof |
+| Surface | Behavior and release check |
 | --- | --- |
-| Posts, pages and static home | Replace `readyspaceSeo` and front-page snapshot reads with `nodeByUri` and `headlessSeo` on the returned Post or Page. Require published, unrestricted, password-free content and matching positive `databaseId` and `postId`. Check the actual front-page type |
-| Metadata | Map title, description, canonical, nested robots, repeated Open Graph and Twitter entries and each JSON-LD string. Validate and safely serialize schema. Normalize approved internal origins to production, preserve external links and check for duplicate tags |
-| Archives | A posts index, term, author or paginated route may have no Post/Page ID. Provide and test a site-specific WPGraphQL adapter for Rank Math archive output. Include exact page paths and 404 boundaries. Never borrow the first post's metadata |
-| Runtime and access | Replace old settings, menu, health and sitemap dependencies wherever present. Update server queries, gateway allowlist, cache keys, types, fixtures, smoke tests and readiness in lockstep. Fail readiness if required SEO is unavailable |
-| Preview and invalidation | Prove availability separately. Leave previews disabled until signed, expiring and non-cacheable. Verify authenticated invalidation or document measured bounded cache expiry and an emergency purge |
+| Posts, pages and static home | `ReadySpaceUri` reads `nodeByUri` with `headlessSeo`. Only unrestricted, published, password-free nodes may contribute SEO. Require matching positive `databaseId` and `postId`, a title and robots directives. Missing or mismatched SEO gives noindex and no schema |
+| Metadata | Inspect the rendered title, description, canonical, robots, Open Graph, Twitter and each JSON-LD script. Confirm internal page URLs map to production and media URLs still work |
+| Archives | The directory plugin supplies no archive SEO. Posts indexes, categories, tags, authors and pagination have a local canonical, noindex and no sitemap entry by default. If the inventory requires indexing, block site cutover until the site has approved and tested an archive solution. Test pagination and 404 boundaries |
+| Sitemap | Both `ReadySpaceSitemap` documents read published posts and pages in small batches. They check identity on each eligible node. Missing metadata stops publication. Check noindex, external canonical, protection and withdrawal behavior |
+| Readiness | `ReadySpaceReadiness` powers the CLI and `/api/health?ready=1`. Set `WORDPRESS_SEO_PROBE_URI` to a stable public Page or Post if the default `/` is a posts index. A missing node or invalid SEO fails readiness. Verify the actual homepage separately |
+| Preview and freshness | `ReadySpacePreview` requests editorial content only. Signed preview URLs and invalidation hooks need separate senders. Leave them disabled until tested. Content, post lists, readiness and sitemap reads bypass the Next.js data cache. Menus still use bounded caching. Test upstream caches and purge instructions |
 
-Search for stale operations before release. Include privileged host code and scheduled jobs in the inventory.
+Run `npm run check:cms` with private environment variables loaded, or use the examples below. Test a published page and post. Verify both types on a disposable CMS if the site lacks a public example.
 
 ```sh
-git grep -nE 'readyspace(FrontPageSeo|Seo|Settings)' -- src scripts tests
+node --env-file=.env.local scripts/check-directory.mjs
 node --env-file=.env.local scripts/check-directory.mjs /known-public-page/
 node --env-file=.env.local scripts/check-directory.mjs /known-public-post/
 ```
 
-The read-only probe issues [MigrationDirectoryCheck](../scripts/check-directory.mjs) over HTTPS without WordPress credentials. Allow the exact operation on the test gateway for the review. A pass confirms a representative ID, title and robots contract. Check plugin identity separately and compare the actual server-rendered head for every route type. For a site with no public example of a type, create a fixture only in the isolated test CMS.
+The [probe](../scripts/check-directory.mjs) uses HTTPS and the configured gateway header. It prints no credentials or CMS content. Inspect the server-rendered head and plugin identity separately.
 
 ### Disposable directory test
 
-CI generates a separate [WordPress Playground blueprint](../scripts/directory-blueprint.mjs) with pinned directory releases. It runs the same probe query as an anonymous reader on a Post and Page, then checks SEO withdrawal after making the Post private and password-protecting the Page. It never loads the bundled bridge. This covers the pinned fixture only. Repeat on the actual site versions, gateway and rendered routes.
+CI generates a [WordPress Playground blueprint](../scripts/directory-blueprint.mjs) with pinned directory releases. It checks published content, menu and archive queries, sitemap identity, an authenticated draft preview and withdrawal of SEO after privacy changes. Repeat site acceptance with the actual host, plugin versions and gateway.
 
 ## Access and lifecycle
 
@@ -43,7 +44,7 @@ CI generates a separate [WordPress Playground blueprint](../scripts/directory-bl
 - Reserve the private GraphQL endpoint for HTTPS POST from the frontend with an environment-specific gateway secret, exact approved read operations, bounded variables and no redirects. The WordPress user remains anonymous. Reject arbitrary queries and mutations. Test missing and invalid gateway credentials. Never send editor credentials on public reads.
 - Only signed editor previews may use a least-privilege WordPress application password. Test expiry, replay protection, draft access and no-store behavior. Keep WordPress REST and Rank Math REST out of frontend content and SEO. Separate administrative exceptions require explicit approval.
 - On the isolated CMS test publish, update, slug change, SEO-only edits, scheduled publication, private, password protection, draft, trash, restore and deletion. Check content, archives, navigation, SEO, caches and XML after each transition. Resolve stale content before release.
-- For an existing bridge replacement, back up code, settings, jobs and data first. Rehearse a coordinated frontend, gateway and CMS switch and reversal. Avoid running two bridges. After approval remove obsolete plugin files, flags, settings, jobs, caches and old query access. Verify the remaining inventory on both installations. Preserve history, private recovery copies and unrelated options.
+- Before changing the active CMS, back up the plugin settings and gateway rules. Rehearse the coordinated CMS, gateway and frontend switch and reversal. Verify one active SEO bridge on both installations.
 
 ## Production discovery
 
@@ -65,6 +66,7 @@ From the template root, use Node 22 and a disposable Playground with a synthetic
 ```sh
 mkdir -p tmp
 node scripts/directory-blueprint.mjs > tmp/directory.json
+node scripts/lint-blueprint.mjs tmp/directory.json
 npx --yes @wp-playground/cli@3.1.51 run-blueprint \
   --blueprint=tmp/directory.json --site-url=https://cms.example.com --wp=6.8.3 --php=8.3
 ```
