@@ -2,6 +2,7 @@
 # Run on the owning Linux cPanel account after reviewing the exact commit.
 set -euo pipefail
 umask 077
+access_check="$(cd "$(dirname "$0")" && pwd)/staging-access.mjs"
 [[ $# == 6 ]] || { printf '%s\n' 'Usage: deploy.sh staging|production CHECKOUT APP_ROOT PRIVATE_ENV_FILE HEALTH_URL REVIEWED_COMMIT'; exit 2; }
 environment=$1 checkout=$2 app_root=$3 env_file=$4 health_url=$5 reviewed=$6
 case "$environment" in staging) branch=staging ;; production) branch=main ;; *) printf '%s\n' 'Only staging or production may be deployed'; exit 2 ;; esac
@@ -49,8 +50,15 @@ require('@next/env').loadEnvConfig(process.cwd());
 const [environment, target] = process.argv.slice(2);
 const expected = new URL(process.env.DEPLOYMENT_URL);
 const health = new URL(target);
-if (process.env.SITE_ENV !== environment || health.origin !== expected.origin || health.protocol !== 'https:' || health.username || health.password || health.pathname !== '/api/health' || health.hash) throw new Error('Deployment environment and HTTPS health URL must match the private configuration.');
+if (process.env.SITE_ENV !== environment || health.origin !== expected.origin || health.protocol !== 'https:' || process.argv[3] !== health.origin + '/api/health' || health.username || health.password || health.pathname !== '/api/health' || health.search || health.hash) throw new Error('Deployment environment and HTTPS health URL must match the private configuration.');
 NODE
+if [[ "$environment" == staging ]]; then
+  # A site-specific bootstrap may implement its own login gate. Never overwrite it.
+  if [[ -e "$app_root/app.js" || -L "$app_root/app.js" ]]; then
+    cmp -s "$app_root/app.js" "$app_root/current/app.js" || { printf '%s\n' 'Custom staging bootstrap detected. Preserve it with a reviewed host adapter.'; exit 1; }
+  fi
+  node "$access_check" "$health_url?ready=1" --preflight
+fi
 npm run typecheck
 npm test
 npm run build
@@ -58,7 +66,9 @@ npm run build
 verify_health() {
   local target=$1 expected=$2 attempt
   for attempt in 1 2 3 4; do
-    if curl --fail --silent --show-error --connect-timeout 3 --max-time 8 "$target" -o "$app_root/.health-response" 2>/dev/null &&
+    if [[ "$environment" == staging && "$target" == https://* ]]; then
+      if node "$access_check" "$target" "$expected"; then return 0; fi
+    elif curl --disable --fail --silent --show-error --connect-timeout 3 --max-time 8 "$target" -o "$app_root/.health-response" 2>/dev/null &&
       node - "$app_root/.health-response" "$expected" <<'NODE'
 const fs = require('node:fs');
 try { const value = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); process.exit(value.ok === true && value.commit === process.argv[3] ? 0 : 1); } catch { process.exit(1); }

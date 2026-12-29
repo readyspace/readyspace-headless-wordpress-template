@@ -21,7 +21,7 @@ export function siteConfig(env:Record<string,string|undefined> = process.env) {
     siteUrl, deploymentUrl, environment, endpoint,
     cmsOrigin: endpoint ? new URL(endpoint).origin : '',
     name: env.SITE_NAME || 'Your website', description: env.SITE_DESCRIPTION || '',
-    locale: env.SITE_LOCALE || 'en', seoRequired: env.SEO_REQUIRED !== 'false',
+    locale: env.SITE_LOCALE || 'en',
     menuLocation: env.WORDPRESS_MENU_LOCATION ?? 'PRIMARY',
     pageSize: Math.max(1,Math.min(100,Number(env.WORDPRESS_POSTS_PER_PAGE)||10)),
     revalidateSeconds: Math.max(30, Math.min(3600, Number(env.CONTENT_CACHE_SECONDS) || 300)),
