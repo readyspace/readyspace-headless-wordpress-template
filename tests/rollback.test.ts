@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 // utility semantics are stubbed; no cPanel account or application is contacted.
 const source = fs.readFileSync(path.join(process.cwd(), 'scripts/rollback.sh'), 'utf8');
 const currentCommit = 'a'.repeat(40), previousCommit = 'b'.repeat(40);
-function runRollback(mode: 'success' | 'restart-failure' | 'termination' | 'unhealthy') {
+function runRollback(mode: 'success' | 'restart-failure' | 'termination' | 'unhealthy' | 'custom-gate') {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'readyspace-rollback-')));
   const account = path.join(directory, 'account');
   const app = path.join(account, 'apps', 'site');
@@ -23,7 +23,7 @@ function runRollback(mode: 'success' | 'restart-failure' | 'termination' | 'unhe
     fs.mkdirSync(path.join(release, '.next'), { recursive: true });
     fs.mkdirSync(path.join(release, 'node_modules', '@next', 'env'), { recursive: true });
     fs.writeFileSync(path.join(release, '.release-commit'), commit);
-    fs.writeFileSync(path.join(release, '.release-environment'), 'production');
+    fs.writeFileSync(path.join(release, '.release-environment'), mode === 'custom-gate' ? 'staging' : 'production');
     fs.writeFileSync(path.join(release, '.next', 'BUILD_ID'), 'synthetic-build');
     fs.writeFileSync(path.join(release, 'app.js'), `// ${commit}\nprocess.exit(0);\n`);
     fs.writeFileSync(path.join(release, 'node_modules', '@next', 'env', 'index.js'), `exports.loadEnvConfig = () => { process.env.DEPLOYMENT_URL = 'https://site.example'; };`);
@@ -31,6 +31,7 @@ function runRollback(mode: 'success' | 'restart-failure' | 'termination' | 'unhe
   fs.symlinkSync(current, path.join(app, 'current'));
   fs.writeFileSync(path.join(app, 'app.js'), fs.readFileSync(path.join(current, 'app.js')));
   fs.writeFileSync(path.join(app, '.previous-release'), previous + '\n');
+  if (mode === 'custom-gate') fs.writeFileSync(path.join(app, 'app.js'), '// host reviewer gate');
   const script = path.join(directory, 'rollback.sh');
   const relocated = source.replaceAll('"/home/$(id -un)/"', JSON.stringify(account + '/'));
   assert.notEqual(relocated, source, 'Account path guard must be relocated for local tests');
@@ -86,3 +87,12 @@ for (const mode of ['restart-failure', 'termination', 'unhealthy'] as const) {
     assert.match(result.stderr, /original serving commit recovered/);
   });
 }
+
+test('rollback preserves a custom staging login gate before changing any pointers', () => {
+  const result = runRollback('custom-gate');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /Custom staging bootstrap/);
+  assert.equal(result.selected, result.expectedSelected);
+  assert.equal(result.pointer, result.expectedPointer);
+  assert.equal(result.bootstrap, '// host reviewer gate');
+});

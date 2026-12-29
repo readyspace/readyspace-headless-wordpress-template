@@ -2,6 +2,7 @@
 # Frontend release reversal only. Does not change CMS data, DNS or CRM state.
 set -euo pipefail
 umask 077
+access_check="$(cd "$(dirname "$0")" && pwd)/staging-access.mjs"
 [[ $# == 3 ]] || { printf '%s\n' 'Usage: rollback.sh APP_ROOT HTTPS_HEALTH_URL EXPECTED_CURRENT_COMMIT'; exit 2; }
 app_root=$1 health_url=$2 expected_current=$3
 [[ "$expected_current" =~ ^[a-f0-9]{40}$ && "$app_root" == "/home/$(id -un)/"* && "$app_root" != *'/public_html/'* && ! -L "$app_root" ]] || { printf '%s\n' 'Use the owning cPanel application directory and exact current commit'; exit 2; }
@@ -22,8 +23,17 @@ rollback_commit="$(cat "$previous/.release-commit")"
 node - "$previous" "$health_url" <<'NODE'
 require(process.argv[2] + '/node_modules/@next/env').loadEnvConfig(process.argv[2]);
 const health = new URL(process.argv[3]);
-if (health.protocol !== 'https:' || health.username || health.password || health.pathname !== '/api/health' || health.origin !== new URL(process.env.DEPLOYMENT_URL).origin) throw new Error('Health URL does not match the rollback environment.');
+if (health.protocol !== 'https:' || process.argv[3] !== health.origin + '/api/health' || health.username || health.password || health.pathname !== '/api/health' || health.search || health.hash || health.origin !== new URL(process.env.DEPLOYMENT_URL).origin) throw new Error('Health URL does not match the rollback environment.');
 NODE
+environment="$(cat "$current/.release-environment")"
+[[ "$environment" == staging || "$environment" == production ]] || exit 2
+if [[ "$environment" == staging ]]; then
+  # A site-specific bootstrap may implement its own login gate. Never overwrite it.
+  if [[ -e "$app_root/app.js" || -L "$app_root/app.js" ]]; then
+    cmp -s "$app_root/app.js" "$app_root/current/app.js" || { printf '%s\n' 'Custom staging bootstrap detected. Preserve it with a reviewed host adapter.'; exit 1; }
+  fi
+  node "$access_check" "$health_url?ready=1" --preflight
+fi
 select_release() {
   local release=$1
   cp "$release/app.js" "$app_root/.bootstrap-rollback-$$" || return 1
@@ -35,7 +45,9 @@ select_release() {
 verify_health() {
   local commit=$1 attempt
   for attempt in 1 2 3 4; do
-    if curl --fail --silent --show-error --connect-timeout 3 --max-time 8 "${health_url%%\?*}?ready=1" -o "$app_root/.rollback-health" 2>/dev/null &&
+    if [[ "$environment" == staging ]]; then
+      if node "$access_check" "$health_url?ready=1" "$commit"; then return 0; fi
+    elif curl --disable --fail --silent --show-error --connect-timeout 3 --max-time 8 "${health_url%%\?*}?ready=1" -o "$app_root/.rollback-health" 2>/dev/null &&
       node - "$app_root/.rollback-health" "$commit" <<'NODE'
 const fs = require('node:fs');
 try { const value = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); process.exit(value.ok === true && value.commit === process.argv[3] ? 0 : 1); } catch { process.exit(1); }
